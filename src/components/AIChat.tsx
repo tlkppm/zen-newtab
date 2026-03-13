@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Bot, User, Paperclip, Mic, Globe, MicOff, FileText, Image, Loader2, Trash2, Copy, Check, Plus, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../store/useStore';
+import { AIService, AIMessage as AIServiceMessage } from '../lib/aiService';
 
 const CodeBlock = ({ code, language }: { code: string; language?: string }) => {
     const [copied, setCopied] = useState(false);
@@ -350,28 +351,35 @@ export const AIChat = () => {
     };
 
     const callDeepSeekAPI = async (question: string, context?: string): Promise<string> => {
-        if (aiConfig.useCustomApi && aiConfig.apiKey) {
-            const response = await fetch(aiConfig.apiEndpoint, {
-                method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${aiConfig.apiKey}`
-                },
-                body: JSON.stringify({
+        if (aiConfig.apiKey && aiConfig.apiEndpoint) {
+            try {
+                const service = new AIService({
+                    provider: aiConfig.provider,
+                    apiEndpoint: aiConfig.apiEndpoint,
+                    apiKey: aiConfig.apiKey,
                     model: aiConfig.model || 'deepseek-chat',
                     temperature: aiConfig.temperature || 0.7,
-                    max_tokens: aiConfig.maxTokens || 2000,
-                    messages: [
-                        ...(aiConfig.systemPrompt ? [{ role: 'system', content: aiConfig.systemPrompt }] : []),
-                        ...(context ? [{ role: 'system', content: context }] : []),
-                        { role: 'user', content: question }
-                    ],
-                    stream: false
-                })
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const data = await response.json();
-            return data.choices?.[0]?.message?.content || data.result || JSON.stringify(data);
+                    maxTokens: aiConfig.maxTokens || 2000,
+                    systemPrompt: aiConfig.systemPrompt || ''
+                });
+
+                const messages: AIServiceMessage[] = [];
+                
+                if (aiConfig.systemPrompt) {
+                    messages.push({ role: 'system', content: aiConfig.systemPrompt });
+                }
+                
+                if (context) {
+                    messages.push({ role: 'system', content: context });
+                }
+                
+                messages.push({ role: 'user', content: question });
+
+                const response = await service.chat(messages);
+                return response.content;
+            } catch (error: any) {
+                throw new Error(`AI 服务错误: ${error.message}`);
+            }
         }
         
         const url = 'https://yunzhiapi.cn/API/depsek3.2.php';

@@ -29,11 +29,27 @@ export const AboutPage = () => {
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   
-  const version = '1.0.8';
-  const buildDate = '2026-02-05';
+  const version = '1.0.9';
+  const buildDate = '2026-03-13';
   const repoUrl = 'https://github.com/tlkppm/zen-newtab';
 
   const changelog = [
+    {
+      version: '1.0.9',
+      date: '2026-03-13',
+      tag: `${repoUrl}/releases/tag/v1.0.9`,
+      changes: [
+        '新增 AI 模型适配层，支持 OpenAI、Claude、DeepSeek、自定义服务',
+        '统一 AI API 接口，兼容多种请求/响应格式',
+        '模型列表自动获取，动态加载可用模型',
+        '智能端点补全，自动添加完整路径',
+        'AI 配置实时验证，检测端点和密钥有效性',
+        '优化 AI 设置界面，新增提供商选择',
+        '增强错误处理，区分认证失败和其他错误',
+        '修复模型列表为空时的崩溃问题',
+        '修复 404 错误导致配置验证失败的问题',
+      ]
+    },
     {
       version: '1.0.8',
       date: '2026-02-05',

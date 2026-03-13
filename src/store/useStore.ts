@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { AIProvider } from '../lib/aiService';
 
 interface Shortcut {
   id: string;
@@ -124,13 +125,14 @@ interface AppState {
 
   // AI API Configuration
   aiConfig: {
+    provider: AIProvider;
     apiEndpoint: string;
     apiKey: string;
-    useCustomApi: boolean;
     model: string;
     temperature: number;
     systemPrompt: string;
     maxTokens: number;
+    availableModels: string[];
   };
   setAiConfig: (config: Partial<AppState['aiConfig']>) => void;
 }
@@ -285,13 +287,14 @@ export const useStore = create<AppState>()(
       setPreBirthdayBackground: (bg) => set({ preBirthdayBackground: bg }),
 
       aiConfig: {
-        apiEndpoint: 'https://yunzhiapi.cn/API/depsek3.2.php',
+        provider: 'deepseek',
+        apiEndpoint: 'https://api.deepseek.com/v1/chat/completions',
         apiKey: '',
-        useCustomApi: false,
         model: 'deepseek-chat',
         temperature: 0.7,
         systemPrompt: '',
         maxTokens: 2000,
+        availableModels: [],
       },
       setAiConfig: (config) => set((state) => ({ aiConfig: { ...state.aiConfig, ...config } })),
 

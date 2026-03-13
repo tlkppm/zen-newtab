@@ -3,11 +3,12 @@ import {
   X, Search, Monitor, Image as ImageIcon, Video, Upload, 
   Link, Clock, Layout, Share2, Download, UploadCloud,
   Palette, Smartphone, MousePointer2, Keyboard, Zap,
-  Menu, ChevronRight, Bot, Key, Globe
+  Menu, ChevronRight, Bot, Key, Globe, Loader2, AlertCircle, CheckCircle2
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { saveImageToDB, saveVideoToDB, clearVideoFromDB, getImageFromDB, getVideoFromDB } from '../lib/db';
 import { useToastStore } from '../store/useToastStore';
+import { AIService, detectProvider, getDefaultEndpoint, normalizeEndpoint, validateEndpoint, validateApiKey, AIProvider } from '../lib/aiService';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -43,6 +44,9 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
   const [localVideoPreview, setLocalVideoPreview] = useState<string | null>(null);
   const [shareCode, setShareCode] = useState('');
   const [importCode, setImportCode] = useState('');
+  const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [configValid, setConfigValid] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -54,6 +58,84 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
       });
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    const fetchModels = async () => {
+      if (!aiConfig.apiEndpoint || !aiConfig.apiKey) {
+        return;
+      }
+
+      setIsLoadingModels(true);
+      setModelError(null);
+      setConfigValid(null);
+
+      try {
+        const endpointValidation = validateEndpoint(aiConfig.apiEndpoint);
+        if (!endpointValidation.valid) {
+          setModelError(endpointValidation.error || '端点格式无效');
+          setConfigValid(false);
+          return;
+        }
+
+        const keyValidation = validateApiKey(aiConfig.apiKey, aiConfig.provider);
+        if (!keyValidation.valid) {
+          setModelError(keyValidation.error || 'API 密钥格式无效');
+          setConfigValid(false);
+          return;
+        }
+
+        const service = new AIService({
+          provider: aiConfig.provider,
+          apiEndpoint: aiConfig.apiEndpoint,
+          apiKey: aiConfig.apiKey,
+          model: aiConfig.model,
+          temperature: aiConfig.temperature,
+          maxTokens: aiConfig.maxTokens,
+          systemPrompt: aiConfig.systemPrompt
+        });
+
+        const models = await service.listModels();
+        if (models.length > 0) {
+          const modelIds = models.map(m => m.id);
+          setAiConfig({ availableModels: modelIds });
+          
+          if (aiConfig.model && !modelIds.includes(aiConfig.model) && modelIds.length > 0) {
+            setAiConfig({ model: modelIds[0] });
+          }
+          
+          setConfigValid(true);
+          addToast({ type: 'success', message: `成功获取 ${models.length} 个模型` });
+        } else {
+          setAiConfig({ availableModels: [] });
+          setConfigValid(true);
+        }
+      } catch (error: any) {
+        setAiConfig({ availableModels: [] });
+        
+        if (error.message && (error.message.includes('401') || error.message.includes('403'))) {
+          setModelError('认证失败，请检查API密钥');
+          setConfigValid(false);
+        } else {
+          setConfigValid(true);
+        }
+      } finally {
+        setIsLoadingModels(false);
+      }
+    };
+
+    const timeoutId = setTimeout(fetchModels, 500);
+    return () => clearTimeout(timeoutId);
+  }, [aiConfig.apiEndpoint, aiConfig.apiKey, aiConfig.provider]);
+
+  const handleProviderChange = (provider: AIProvider) => {
+    const defaultEndpoint = getDefaultEndpoint(provider);
+    setAiConfig({ 
+      provider, 
+      apiEndpoint: defaultEndpoint,
+      availableModels: [],
+      model: provider === 'deepseek' ? 'deepseek-chat' : ''
+    });
+  };
 
   // Group settings for search
   const settingsGroups = useMemo(() => {
@@ -629,17 +711,21 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
                         <p className="text-sm text-zinc-400 mb-4">配置自定义 API 端点和密钥，使用您自己的 AI 服务。</p>
                         
                         <div className="space-y-4">
-                          <label className="flex items-center gap-3 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={aiConfig.useCustomApi}
-                              onChange={(e) => setAiConfig({ useCustomApi: e.target.checked })}
-                              className="w-4 h-4 rounded bg-zinc-700 border-zinc-600 text-blue-500 focus:ring-blue-500"
-                            />
-                            <span className="text-sm text-zinc-300">使用自定义 API</span>
-                          </label>
+                          <div>
+                            <label className="block text-xs text-zinc-400 mb-2">AI 服务提供商</label>
+                            <select
+                              value={aiConfig.provider}
+                              onChange={(e) => handleProviderChange(e.target.value as AIProvider)}
+                              className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
+                            >
+                              <option value="openai">OpenAI (GPT)</option>
+                              <option value="claude">Anthropic (Claude)</option>
+                              <option value="deepseek">DeepSeek</option>
+                              <option value="custom">自定义 (OpenAI 兼容)</option>
+                            </select>
+                          </div>
 
-                          <div className={`space-y-4 ${!aiConfig.useCustomApi ? 'opacity-50 pointer-events-none' : ''}`}>
+                          <div className="space-y-4">
                             <div>
                               <label className="block text-xs text-zinc-400 mb-2">
                                 <Globe size={12} className="inline mr-1" />
@@ -649,9 +735,18 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
                                 type="text"
                                 value={aiConfig.apiEndpoint}
                                 onChange={(e) => setAiConfig({ apiEndpoint: e.target.value })}
-                                placeholder="https://api.example.com/v1/chat"
+                              onBlur={(e) => {
+                                const normalized = normalizeEndpoint(e.target.value, aiConfig.provider);
+                                if (normalized !== e.target.value) {
+                                  setAiConfig({ apiEndpoint: normalized });
+                                }
+                              }}
+                                placeholder={getDefaultEndpoint(aiConfig.provider)}
                                 className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
                               />
+                            <p className="text-xs text-zinc-500 mt-1">
+                              提示：输入基础URL后会自动补全完整路径
+                            </p>
                             </div>
 
                             <div>
@@ -663,66 +758,102 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
                                 type="password"
                                 value={aiConfig.apiKey}
                                 onChange={(e) => setAiConfig({ apiKey: e.target.value })}
-                                placeholder="sk-..."
+                                placeholder={aiConfig.provider === 'claude' ? 'sk-ant-...' : 'sk-...'}
                                 className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
                               />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <label className="block text-xs text-zinc-400 mb-2">模型名称</label>
+                            {configValid !== null && (
+                              <div className={`flex items-center gap-2 text-xs ${configValid ? 'text-green-400' : 'text-red-400'}`}>
+                                {configValid ? (
+                                  <>
+                                    <CheckCircle2 size={14} />
+                                    <span>配置有效</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <AlertCircle size={14} />
+                                    <span>{modelError || '配置无效'}</span>
+                                  </>
+                                )}
+                              </div>
+                            )}
+
+                            <div>
+                              <label className="block text-xs text-zinc-400 mb-2 flex items-center justify-between">
+                                <span>模型</span>
+                                {isLoadingModels && (
+                                  <span className="flex items-center gap-1 text-blue-400">
+                                    <Loader2 size={12} className="animate-spin" />
+                                    <span>加载中...</span>
+                                  </span>
+                                )}
+                              </label>
+                          {(aiConfig.availableModels || []).length > 0 ? (
+                                <select
+                                  value={aiConfig.model}
+                                  onChange={(e) => setAiConfig({ model: e.target.value })}
+                                  className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
+                                >
+                              {(aiConfig.availableModels || []).map(model => (
+                                    <option key={model} value={model}>{model}</option>
+                                  ))}
+                                </select>
+                              ) : (
                                 <input
                                   type="text"
-                                  value={aiConfig.model || 'deepseek-chat'}
+                                  value={aiConfig.model}
                                   onChange={(e) => setAiConfig({ model: e.target.value })}
-                                  placeholder="deepseek-chat"
+                                  placeholder="输入模型名称或等待自动获取"
                                   className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
                                 />
-                              </div>
-                              <div>
-                                <label className="block text-xs text-zinc-400 mb-2">最大 Token</label>
-                                <input
-                                  type="number"
-                                  value={aiConfig.maxTokens || 2000}
-                                  onChange={(e) => setAiConfig({ maxTokens: parseInt(e.target.value) || 2000 })}
-                                  className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
-                                />
+                              )}
+                            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-2">最大 Token</label>
+                <input
+                  type="number"
+                  value={aiConfig.maxTokens || 2000}
+                  onChange={(e) => setAiConfig({ maxTokens: parseInt(e.target.value) || 2000 })}
+                  className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-2">温度: {aiConfig.temperature || 0.7}</label>
+                <input 
+                  type="range" 
+                  min="0" 
+                  max="2" 
+                  step="0.1"
+                  value={aiConfig.temperature || 0.7}
+                  onChange={(e) => setAiConfig({ temperature: parseFloat(e.target.value) })}
+                  className="w-full h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                />
+                <div className="flex justify-between text-[10px] text-zinc-600 mt-1">
+                  <span>0.0</span>
+                  <span>2.0</span>
+                </div>
                               </div>
                             </div>
 
                             <div>
-                                <label className="block text-xs text-zinc-400 mb-2">温度 (Temperature): {aiConfig.temperature || 0.7}</label>
-                                <input 
-                                    type="range" 
-                                    min="0" 
-                                    max="2" 
-                                    step="0.1"
-                                    value={aiConfig.temperature || 0.7}
-                                    onChange={(e) => setAiConfig({ temperature: parseFloat(e.target.value) })}
-                                    className="w-full h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
-                                />
-                                <div className="flex justify-between text-[10px] text-zinc-600 mt-1">
-                                    <span>精确 (0.0)</span>
-                                    <span>平衡 (0.7)</span>
-                                    <span>创造性 (2.0)</span>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs text-zinc-400 mb-2">系统预设提示词</label>
-                                <textarea 
-                                    value={aiConfig.systemPrompt || ''}
-                                    onChange={(e) => setAiConfig({ systemPrompt: e.target.value })}
-                                    placeholder="例如：你是一个专业的程序员助手..."
-                                    className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm min-h-[100px] resize-none"
-                                />
+              <label className="block text-xs text-zinc-400 mb-2">系统提示词</label>
+                              <textarea 
+                                value={aiConfig.systemPrompt || ''}
+                                onChange={(e) => setAiConfig({ systemPrompt: e.target.value })}
+                                placeholder="例如：你是一个专业的程序员助手..."
+                                className="w-full bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 focus:border-blue-500 focus:outline-none text-sm min-h-[100px] resize-none"
+                              />
                             </div>
                           </div>
 
                           <p className="text-xs text-zinc-500">
-                            {aiConfig.useCustomApi 
-                              ? '使用自定义 API 时，请确保端点兼容 OpenAI 格式或 DeepSeek 格式。' 
-                              : '当前使用默认的免费 DeepSeek API 服务。'}
+                            {aiConfig.provider === 'openai' && '支持 GPT-4、GPT-3.5 等模型'}
+                            {aiConfig.provider === 'claude' && '支持 Claude 3.5 Sonnet、Claude 3 Opus 等模型'}
+                            {aiConfig.provider === 'deepseek' && '支持 DeepSeek Chat、DeepSeek Coder 等模型'}
+                            {aiConfig.provider === 'custom' && '请确保端点兼容 OpenAI API 格式'}
                           </p>
                         </div>
                       </div>
