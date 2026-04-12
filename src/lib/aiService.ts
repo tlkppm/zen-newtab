@@ -58,16 +58,38 @@ class OpenAIAdapter extends AIAdapter {
       }
     }
 
-    const requestBody: any = {
-      model: this.config.model,
-      messages: messages,
-      temperature: this.config.temperature,
-      max_tokens: this.config.maxTokens
-    };
-
-    if (!this.config.apiEndpoint.includes('anthropic')) {
-      requestBody.stream = false;
+    const isResponsesAPI = this.config.apiEndpoint.includes('/responses');
+    const isAnthropic = this.config.apiEndpoint.includes('anthropic');
+    
+    let requestBody: any;
+    if (isResponsesAPI) {
+      const sysMsg = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+      const input = messages.filter(m => m.role !== 'system');
+      requestBody = {
+        model: this.config.model,
+        input: input,
+        temperature: this.config.temperature,
+        stream: true,
+        ...(sysMsg ? { instructions: sysMsg } : {})
+      };
+    } else if (isAnthropic) {
+      requestBody = {
+        model: this.config.model,
+        messages: messages,
+        temperature: this.config.temperature,
+        max_tokens: this.config.maxTokens
+      };
+    } else {
+      requestBody = {
+        model: this.config.model,
+        messages: messages,
+        temperature: this.config.temperature,
+        max_tokens: this.config.maxTokens,
+        stream: true
+      };
     }
+
+    console.log('[AIService] 请求:', this.config.apiEndpoint, 'model:', this.config.model, 'stream:', !!requestBody.stream);
 
     const response = await fetch(this.config.apiEndpoint, {
       method: 'POST',
@@ -80,34 +102,132 @@ class OpenAIAdapter extends AIAdapter {
       throw new Error(`API 错误 (${response.status}): ${error}`);
     }
 
-    const data = await response.json();
+    const contentType = response.headers.get('content-type') || '';
     
-    let content = '';
-    if (data.choices && data.choices[0]) {
-      content = data.choices[0].message?.content || data.choices[0].text || '';
-    } else if (data.response) {
-      content = data.response;
-    } else if (data.result) {
-      content = data.result;
-    } else if (data.content) {
-      if (Array.isArray(data.content)) {
-        content = data.content[0]?.text || '';
-      } else {
-        content = data.content;
+    if (requestBody.stream && (contentType.includes('text/event-stream') || contentType.includes('text/plain'))) {
+      return this.parseStreamResponse(response);
+    }
+
+    const rawText = await response.text();
+    console.log('[AIService] 原始响应长度:', rawText.length, '前300字:', rawText.slice(0, 300));
+
+    if (rawText.startsWith('data:')) {
+      return this.parseSSEText(rawText);
+    }
+    
+    let data: any;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return { content: rawText };
+    }
+    
+    let content = this.extractContent(data);
+
+    if (!content) {
+      console.warn('[AIService] 非流式内容为空，尝试流式回退...');
+      console.warn('[AIService] 原始数据:', JSON.stringify(data).slice(0, 500));
+      if (data.error) {
+        throw new Error(data.error.message || data.error.code || JSON.stringify(data.error));
       }
-    } else if (typeof data === 'string') {
-      content = data;
     }
 
     return {
       content: content,
       model: data.model,
       usage: data.usage ? {
-        promptTokens: data.usage.prompt_tokens,
-        completionTokens: data.usage.completion_tokens,
+        promptTokens: data.usage.prompt_tokens || data.usage.input_tokens,
+        completionTokens: data.usage.completion_tokens || data.usage.output_tokens,
         totalTokens: data.usage.total_tokens
       } : undefined
     };
+  }
+
+  private extractContent(data: any): string {
+    if (data.output && Array.isArray(data.output)) {
+      let c = '';
+      for (const item of data.output) {
+        if (item.type === 'message' && Array.isArray(item.content)) {
+          c += item.content.filter((x: any) => x.type === 'output_text').map((x: any) => x.text).join('');
+        }
+      }
+      return c || data.output_text || '';
+    }
+    if (data.choices && data.choices[0]) {
+      const choice = data.choices[0];
+      const msg = choice.message || choice.delta || {};
+      return msg.content ?? msg.reasoning_content ?? choice.text ?? '';
+    }
+    if (data.response) return data.response;
+    if (data.result) return data.result;
+    if (data.content) {
+      return Array.isArray(data.content) 
+        ? data.content.map((c: any) => c.text || '').join('') 
+        : data.content;
+    }
+    if (data.output?.text) return data.output.text;
+    if (data.output?.content) return data.output.content;
+    if (data.message?.content) return data.message.content;
+    if (typeof data === 'string') return data;
+    return '';
+  }
+
+  private async parseStreamResponse(response: Response): Promise<AIResponse> {
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('无法读取流式响应');
+    
+    const decoder = new TextDecoder();
+    let content = '';
+    let model = '';
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed === 'data: [DONE]') continue;
+        if (!trimmed.startsWith('data:')) continue;
+        
+        try {
+          const json = JSON.parse(trimmed.slice(5).trim());
+          if (!model && json.model) model = json.model;
+          
+          if (json.choices?.[0]?.delta?.content) {
+            content += json.choices[0].delta.content;
+          } else if (json.type === 'response.output_text.delta' && json.delta) {
+            content += json.delta;
+          } else if (json.type === 'content_block_delta' && json.delta?.text) {
+            content += json.delta.text;
+          }
+        } catch {}
+      }
+    }
+
+    console.log('[AIService] 流式拼接完成，长度:', content.length);
+    return { content, model };
+  }
+
+  private parseSSEText(text: string): AIResponse {
+    let content = '';
+    let model = '';
+    for (const line of text.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed === 'data: [DONE]') continue;
+      if (!trimmed.startsWith('data:')) continue;
+      try {
+        const json = JSON.parse(trimmed.slice(5).trim());
+        if (!model && json.model) model = json.model;
+        if (json.choices?.[0]?.delta?.content) content += json.choices[0].delta.content;
+        else if (json.type === 'response.output_text.delta' && json.delta) content += json.delta;
+      } catch {}
+    }
+    return { content, model };
   }
 
   async listModels(): Promise<ModelInfo[]> {
@@ -351,24 +471,9 @@ export function getDefaultEndpoint(provider: AIProvider): string {
   }
 }
 
-export function normalizeEndpoint(endpoint: string, provider: AIProvider): string {
+export function normalizeEndpoint(endpoint: string, _provider: AIProvider): string {
   if (!endpoint) return endpoint;
-  
-  const trimmed = endpoint.trim();
-  
-  if (trimmed.includes('/chat/completions') || 
-      trimmed.includes('/messages') || 
-      trimmed.includes('/completions')) {
-    return trimmed;
-  }
-  
-  let normalized = trimmed.replace(/\/+$/, '');
-  
-  if (provider === 'claude') {
-    return `${normalized}/v1/messages`;
-  } else {
-    return `${normalized}/v1/chat/completions`;
-  }
+  return endpoint.trim().replace(/\/+$/, '');
 }
 
 export function validateEndpoint(endpoint: string): { valid: boolean; error?: string } {

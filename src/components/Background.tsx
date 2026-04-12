@@ -1,5 +1,5 @@
 import { useStore } from '../store/useStore';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { getVideoFromDB, getImageFromDB } from '../lib/db';
 
 const UNSPLASH_COLLECTIONS = [
@@ -13,6 +13,7 @@ export const Background = () => {
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [localImageUrl, setLocalImageUrl] = useState<string | null>(null);
   const [randomBgUrl, setRandomBgUrl] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (backgroundType === 'video') {
@@ -46,17 +47,37 @@ export const Background = () => {
     }
   }, [backgroundType, backgroundImageSource, backgroundImage]);
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onVisible = () => {
+      if (document.hidden) { video.pause(); }
+      else { video.play().catch(() => {}); }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [videoUrl, isBirthdayMode]);
+
   const displayImageUrl = localImageUrl || backgroundImage || randomBgUrl;
+
+  const videoStyle: React.CSSProperties = {
+    willChange: 'transform',
+    transform: 'translateZ(0)',
+  };
 
   return (
     <div className="fixed inset-0 -z-10 bg-black overflow-hidden h-screen w-screen">
       {isBirthdayMode ? (
         <video
+            ref={videoRef}
             src="/birthday-video.mp4"
             autoPlay
             muted
             loop
+            playsInline
+            preload="auto"
             className="w-full h-full object-cover"
+            style={videoStyle}
         />
       ) : (
         <>
@@ -65,16 +86,21 @@ export const Background = () => {
                 src={displayImageUrl}
                 alt="Background"
                 className="w-full h-full object-cover transition-opacity duration-700 ease-in-out"
+                loading="lazy"
                 />
             )}
             
             {backgroundType === 'video' && videoUrl && (
                 <video
+                    ref={videoRef}
                     src={videoUrl}
                     autoPlay
                     muted
                     loop
+                    playsInline
+                    preload="auto"
                     className="w-full h-full object-cover"
+                    style={videoStyle}
                 />
             )}
         </>

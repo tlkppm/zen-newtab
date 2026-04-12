@@ -135,6 +135,9 @@ interface AppState {
     availableModels: string[];
   };
   setAiConfig: (config: Partial<AppState['aiConfig']>) => void;
+
+  floatingBallEnabled: boolean;
+  setFloatingBallEnabled: (enabled: boolean) => void;
 }
 
 const DEFAULT_LAYOUT = {
@@ -296,7 +299,23 @@ export const useStore = create<AppState>()(
         maxTokens: 2000,
         availableModels: [],
       },
-      setAiConfig: (config) => set((state) => ({ aiConfig: { ...state.aiConfig, ...config } })),
+      setAiConfig: (config) => {
+        set((state) => {
+          const newConfig = { ...state.aiConfig, ...config };
+          if (typeof chrome !== 'undefined' && (chrome as any).storage?.local) {
+            (chrome as any).storage.local.set({ aiConfig: newConfig });
+          }
+          return { aiConfig: newConfig };
+        });
+      },
+
+      floatingBallEnabled: true,
+      setFloatingBallEnabled: (enabled) => {
+        set({ floatingBallEnabled: enabled });
+        if (typeof chrome !== 'undefined' && (chrome as any).storage?.local) {
+          (chrome as any).storage.local.set({ floatingBallEnabled: enabled });
+        }
+      },
 
       updateCustomWidget: (id, updates) => set((state) => ({
           customWidgets: state.customWidgets.map(w => 
@@ -440,7 +459,8 @@ export const useStore = create<AppState>()(
         birthday: state.birthday,
         lastGreetingDate: state.lastGreetingDate,
         generatedBirthdayImage: state.generatedBirthdayImage,
-        aiConfig: state.aiConfig
+        aiConfig: state.aiConfig,
+        floatingBallEnabled: state.floatingBallEnabled
       }),
     }
   )

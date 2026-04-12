@@ -142,10 +142,20 @@ const compressMessages = (msgs: Message[]): Message[] => {
     return [systemMsg, compressedMsg, ...recentMsgs];
 };
 
+const getProviderDisplayName = (provider: string, model: string): { name: string; subtitle: string } => {
+    switch (provider) {
+        case 'openai': return { name: 'ChatGPT', subtitle: `Powered by ${model || 'GPT'}` };
+        case 'claude': return { name: 'Claude', subtitle: `Powered by ${model || 'Claude'}` };
+        case 'deepseek': return { name: 'DeepSeek AI', subtitle: `Powered by ${model || 'DeepSeek'}` };
+        case 'custom': return { name: model ? model.split('/').pop()! : 'AI 助手', subtitle: 'Custom API' };
+        default: return { name: 'AI 助手', subtitle: '免费 API' };
+    }
+};
+
 const INITIAL_MESSAGE: Message = { 
     id: 1, 
     role: 'ai', 
-    content: '你好！我是 DeepSeek AI 助手。有什么我可以帮你的吗？', 
+    content: '你好！我是 AI 助手。有什么我可以帮你的吗？', 
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
 };
 
@@ -350,8 +360,10 @@ export const AIChat = () => {
         return doSearch();
     };
 
-    const callDeepSeekAPI = async (question: string, context?: string): Promise<string> => {
-        if (aiConfig.apiKey && aiConfig.apiEndpoint) {
+    const callAI = async (question: string, context?: string): Promise<string> => {
+        const hasCustomAPI = aiConfig.apiKey && aiConfig.apiEndpoint;
+        
+        if (hasCustomAPI) {
             try {
                 const service = new AIService({
                     provider: aiConfig.provider,
@@ -359,25 +371,34 @@ export const AIChat = () => {
                     apiKey: aiConfig.apiKey,
                     model: aiConfig.model || 'deepseek-chat',
                     temperature: aiConfig.temperature || 0.7,
-                    maxTokens: aiConfig.maxTokens || 2000,
-                    systemPrompt: aiConfig.systemPrompt || ''
+                    maxTokens: aiConfig.maxTokens || 4096,
+                    systemPrompt: ''
                 });
 
                 const messages: AIServiceMessage[] = [];
                 
-                if (aiConfig.systemPrompt) {
-                    messages.push({ role: 'system', content: aiConfig.systemPrompt });
-                }
-                
                 if (context) {
                     messages.push({ role: 'system', content: context });
+                }
+
+                for (const h of conversationHistory.slice(-10)) {
+                    messages.push({ 
+                        role: h.role === 'user' ? 'user' : 'assistant', 
+                        content: h.content 
+                    });
                 }
                 
                 messages.push({ role: 'user', content: question });
 
+                console.log(`[AI] 调用 ${aiConfig.provider}/${aiConfig.model}，消息数: ${messages.length}`);
                 const response = await service.chat(messages);
+                
+                if (!response.content?.trim()) {
+                    throw new Error('AI 返回了空响应');
+                }
                 return response.content;
             } catch (error: any) {
+                console.error('[AI] 自定义 API 错误:', error);
                 throw new Error(`AI 服务错误: ${error.message}`);
             }
         }
@@ -387,15 +408,17 @@ export const AIChat = () => {
         formData.append('question', question);
         formData.append('type', 'text');
         
-        let combinedSystem = context || '';
-        if (aiConfig.systemPrompt) {
-            combinedSystem = `${aiConfig.systemPrompt}\n\n${combinedSystem}`;
+        if (context) {
+            const simplifiedContext = context
+                .replace(/## 可用工具[\s\S]*?(?=\n\[|$)/g, '')
+                .replace(/\[对话历史\][\s\S]*$/g, '')
+                .trim();
+            if (simplifiedContext) {
+                formData.append('system', simplifiedContext);
+            }
         }
         
-        if (combinedSystem) {
-            formData.append('system', combinedSystem);
-        }
-        
+        console.log('[AI] 调用免费 API');
         const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -406,7 +429,22 @@ export const AIChat = () => {
             throw new Error(`HTTP ${response.status}`);
         }
         
-        return await response.text();
+        const rawText = await response.text();
+        
+        try {
+            const json = JSON.parse(rawText);
+            if (json.result) return json.result;
+            if (json.response) return json.response;
+            if (json.content) return json.content;
+            if (json.choices?.[0]?.message?.content) return json.choices[0].message.content;
+            if (json.data) return typeof json.data === 'string' ? json.data : JSON.stringify(json.data);
+        } catch {}
+        
+        if (!rawText.trim()) {
+            throw new Error('AI 返回了空响应，请重试');
+        }
+        
+        return rawText;
     };
 
     const fetchUrlContent = async (url: string): Promise<string> => {
@@ -498,7 +536,8 @@ export const AIChat = () => {
                 .join('\n\n');
         }
 
-        const historyContext = conversationHistory.slice(-10).map(h => 
+        const hasCustomAPI = !!(aiConfig.apiKey && aiConfig.apiEndpoint);
+        const historyContext = hasCustomAPI ? '' : conversationHistory.slice(-10).map(h => 
             `${h.role === 'user' ? '用户' : 'AI'}: ${h.content}`
         ).join('\n');
 
@@ -549,14 +588,14 @@ export const AIChat = () => {
             
             while (maxIterations > 0) {
                 maxIterations--;
-                const aiResponse = await callDeepSeekAPI(currentQuestion, systemPrompt);
+                const aiResponse = await callAI(currentQuestion, systemPrompt);
                 const { text, tools } = parseToolCalls(aiResponse);
                 
                 if (tools.length === 0) {
                     const finalText = text || aiResponse;
                     if (!finalText.trim()) {
                         setMessages(prev => prev.map(m => 
-                            m.id === aiMsgId ? { ...m, content: '[AI 响应被截断，请简化问题或重试]' } : m
+                            m.id === aiMsgId ? { ...m, content: '抱歉，AI 未能生成有效回复，请重新尝试。' } : m
                         ));
                     } else {
                         await typeWriter(finalText, aiMsgId);
@@ -631,8 +670,8 @@ export const AIChat = () => {
                             <Bot size={16} className="text-blue-400" />
                         </div>
                         <div>
-                            <h3 className="text-white font-medium text-sm">DeepSeek AI</h3>
-                            <p className="text-zinc-500 text-[10px]">Powered by DeepSeek-3.2</p>
+                            <h3 className="text-white font-medium text-sm">{getProviderDisplayName(aiConfig.provider, aiConfig.model).name}</h3>
+                            <p className="text-zinc-500 text-[10px]">{getProviderDisplayName(aiConfig.provider, aiConfig.model).subtitle}</p>
                         </div>
                     </div>
 

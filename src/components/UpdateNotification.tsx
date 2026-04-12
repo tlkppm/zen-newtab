@@ -19,7 +19,7 @@ export const UpdateNotification = () => {
   useEffect(() => {
     const checkUpdate = async () => {
       const dismissedVersion = localStorage.getItem('zen-dismissed-update');
-      const currentVersion = '1.0.8';
+      const currentVersion = '1.1.0';
       
       try {
         setChecking(true);

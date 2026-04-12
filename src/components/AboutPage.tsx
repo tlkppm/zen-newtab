@@ -29,11 +29,30 @@ export const AboutPage = () => {
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   
-  const version = '1.0.9';
-  const buildDate = '2026-03-13';
+  const version = '1.1.0';
+  const buildDate = '2026-04-13';
   const repoUrl = 'https://github.com/tlkppm/zen-newtab';
 
   const changelog = [
+    {
+      version: '1.1.0',
+      date: '2026-04-13',
+      tag: `${repoUrl}/releases/tag/v1.1.0`,
+      changes: [
+        'AI 对话全面支持流式响应，兼容 OpenAI Responses API',
+        'API 端点不再自动补充路径后缀，由用户完整填写',
+        '新增浮游球功能：在任意网页右侧显示悬浮助手',
+        '浮游球支持 AI 整页翻译（直接替换页面文字，悬浮查看原文）',
+        '浮游球支持 AI 页面总结、快捷打开新标签页',
+        '浮游球外观采用毛玻璃深色圆角设计，低调不干扰',
+        '设置中新增浮游球开关',
+        'AI 配置与浮游球状态同步至 chrome.storage',
+        '优化天气定位：浏览器定位优先，中文反向地理编码',
+        '优化动态视频背景：GPU 加速、标签页不可见时自动暂停',
+        '修复 AI 空响应（content:null）问题',
+        '修复 runtime.lastError 消息端口关闭错误',
+      ]
+    },
     {
       version: '1.0.9',
       date: '2026-03-13',
@@ -42,12 +61,9 @@ export const AboutPage = () => {
         '新增 AI 模型适配层，支持 OpenAI、Claude、DeepSeek、自定义服务',
         '统一 AI API 接口，兼容多种请求/响应格式',
         '模型列表自动获取，动态加载可用模型',
-        '智能端点补全，自动添加完整路径',
         'AI 配置实时验证，检测端点和密钥有效性',
         '优化 AI 设置界面，新增提供商选择',
         '增强错误处理，区分认证失败和其他错误',
-        '修复模型列表为空时的崩溃问题',
-        '修复 404 错误导致配置验证失败的问题',
       ]
     },
     {

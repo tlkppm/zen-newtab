@@ -234,6 +234,141 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  if (request.type === 'OPEN_NEWTAB') {
+    chrome.tabs.create({ url: 'chrome://newtab' });
+    return false;
+  }
+
+  if (request.type === 'FLOATING_BALL_AI') {
+    const { question, system } = request;
+    
+    chrome.storage.local.get(['aiConfig'], async (data) => {
+      const config = data?.aiConfig;
+      if (config?.apiKey && config?.apiEndpoint) {
+        try {
+          const headers = { 'Content-Type': 'application/json' };
+          if (config.provider === 'claude') {
+            headers['x-api-key'] = config.apiKey;
+            headers['anthropic-version'] = '2023-06-01';
+          } else {
+            headers['Authorization'] = config.apiKey.startsWith('Bearer ') 
+              ? config.apiKey : `Bearer ${config.apiKey}`;
+          }
+
+          const isResponsesAPI = config.apiEndpoint.includes('/responses');
+          const isAnthropic = config.provider === 'claude';
+          
+          let body;
+          if (isAnthropic) {
+            body = JSON.stringify({
+              model: config.model || 'claude-3-5-sonnet-20241022',
+              messages: [{ role: 'user', content: question }],
+              system: system || undefined,
+              max_tokens: config.maxTokens || 4096
+            });
+          } else if (isResponsesAPI) {
+            body = JSON.stringify({
+              model: config.model || 'gpt-4o-mini',
+              input: [{ role: 'user', content: question }],
+              stream: true,
+              ...(system ? { instructions: system } : {})
+            });
+          } else {
+            const messages = [];
+            if (system) messages.push({ role: 'system', content: system });
+            messages.push({ role: 'user', content: question });
+            body = JSON.stringify({
+              model: config.model || 'deepseek-chat',
+              messages,
+              max_tokens: config.maxTokens || 4096,
+              stream: true
+            });
+          }
+
+          const res = await fetch(config.apiEndpoint, { method: 'POST', headers, body });
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+          
+          const ct = res.headers.get('content-type') || '';
+          let content = '';
+          
+          if (ct.includes('text/event-stream') || ct.includes('text/plain')) {
+            const text = await res.text();
+            for (const line of text.split('\n')) {
+              const t = line.trim();
+              if (!t || t === 'data: [DONE]' || !t.startsWith('data:')) continue;
+              try {
+                const j = JSON.parse(t.slice(5).trim());
+                if (j.choices?.[0]?.delta?.content) content += j.choices[0].delta.content;
+                else if (j.type === 'response.output_text.delta' && j.delta) content += j.delta;
+                else if (j.type === 'content_block_delta' && j.delta?.text) content += j.delta.text;
+              } catch {}
+            }
+          } else {
+            const text = await res.text();
+            if (text.startsWith('data:')) {
+              for (const line of text.split('\n')) {
+                const t = line.trim();
+                if (!t || t === 'data: [DONE]' || !t.startsWith('data:')) continue;
+                try {
+                  const j = JSON.parse(t.slice(5).trim());
+                  if (j.choices?.[0]?.delta?.content) content += j.choices[0].delta.content;
+                  else if (j.type === 'response.output_text.delta' && j.delta) content += j.delta;
+                } catch {}
+              }
+            } else {
+              try {
+                const json = JSON.parse(text);
+                if (json.output && Array.isArray(json.output)) {
+                  for (const item of json.output) {
+                    if (item.type === 'message' && Array.isArray(item.content)) {
+                      content += item.content.filter(c => c.type === 'output_text').map(c => c.text).join('');
+                    }
+                  }
+                  if (!content) content = json.output_text || '';
+                }
+                if (!content && json.choices?.[0]) {
+                  const msg = json.choices[0].message || json.choices[0].delta || {};
+                  content = msg.content ?? msg.reasoning_content ?? json.choices[0].text ?? '';
+                }
+                if (!content && json.content?.[0]?.text) content = json.content[0].text;
+                if (!content && json.result) content = json.result;
+              } catch { content = text; }
+            }
+          }
+          
+          sendResponse({ success: true, data: content || '' });
+        } catch (err) {
+          console.error('[BG] FLOATING_BALL_AI custom error:', err);
+          sendResponse({ success: false, error: '自定义 API 请求失败: ' + err.message });
+        }
+      } else {
+        try {
+          const formData = new URLSearchParams();
+          formData.append('question', question);
+          formData.append('type', 'text');
+          if (system) formData.append('system', system);
+          
+          const res = await fetch('https://yunzhiapi.cn/API/depsek3.2.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: formData.toString()
+          });
+          const text = await res.text();
+          let content = text;
+          try {
+            const json = JSON.parse(text);
+            content = json.result || json.response || json.content || text;
+          } catch {}
+          sendResponse({ success: true, data: content });
+        } catch (err) {
+          console.error('[BG] FLOATING_BALL_AI free error:', err);
+          sendResponse({ success: false, error: err.message });
+        }
+      }
+    });
+    return true;
+  }
+
   if (request.type === 'FETCH_URL') {
     fetch(request.url, {
       headers: {
@@ -301,6 +436,34 @@ function compareVersions(v1, v2) {
   }
   return 0;
 }
+
+// Floating ball: inject into existing tabs on install/update
+chrome.runtime.onInstalled?.addListener(() => {
+  chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] }, (tabs) => {
+    for (const tab of tabs || []) {
+      if (tab.id && !tab.url?.startsWith('chrome') && !tab.url?.startsWith('edge')) {
+        chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['floating-ball.js']
+        }).catch(() => {});
+      }
+    }
+  });
+});
+
+// Floating ball: also inject on tab navigation for robustness
+chrome.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status === 'complete' && tab.url && 
+      (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
+    chrome.storage.local.get(['floatingBallEnabled'], (data) => {
+      if (data?.floatingBallEnabled === false) return;
+      chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['floating-ball.js']
+      }).catch(() => {});
+    });
+  }
+});
 
 // Download completion notification
 chrome.downloads?.onChanged?.addListener((delta) => {

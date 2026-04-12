@@ -184,10 +184,12 @@ export const BlueprintEditor = ({ onGenerateCode }: BlueprintEditorProps) => {
     }
   }, [draggedNode, nodes, zoom, pan]);
 
-  const handleMouseUp = useCallback(() => {
+  const handleMouseUp = useCallback((e: MouseEvent) => {
     setDraggedNode(null);
-    setConnecting(null);
-  }, []);
+    if (connecting && !(e.target as HTMLElement)?.closest('.port-btn')) {
+      setConnecting(null);
+    }
+  }, [connecting]);
 
   useEffect(() => {
     window.addEventListener('mousemove', handleMouseMove);
@@ -218,25 +220,111 @@ export const BlueprintEditor = ({ onGenerateCode }: BlueprintEditorProps) => {
 
   const [showGeneratedMsg, setShowGeneratedMsg] = useState(false);
 
-  const generateCode = () => {
-    let html = '<div class="widget">\n  <p id="content">Hello Blueprint!</p>\n</div>';
-    let css = '.widget { padding: 16px; color: white; text-align: center; }\n.widget p { font-size: 18px; }';
-    let js = '';
+  const getConnectedActions = (nodeId: string, portId: string): Node[] => {
+    const result: Node[] = [];
+    const visited = new Set<string>();
+    const queue = connections.filter(c => c.fromNode === nodeId && c.fromPort === portId);
+    for (const conn of queue) {
+      if (visited.has(conn.toNode)) continue;
+      visited.add(conn.toNode);
+      const target = nodes.find(n => n.id === conn.toNode);
+      if (target) {
+        result.push(target);
+        const donePort = target.outputs.find(p => p.name === '完成');
+        if (donePort) {
+          result.push(...getConnectedActions(target.id, donePort.id));
+        }
+      }
+    }
+    return result;
+  };
 
+  const getInputValue = (nodeId: string, portName: string): string => {
+    const node = nodes.find(n => n.id === nodeId);
+    if (!node) return '""';
+    const port = node.inputs.find(p => p.name === portName);
+    if (!port) return node.data?.[portName.toLowerCase()] ? `"${node.data[portName.toLowerCase()]}"` : '""';
+    const conn = connections.find(c => c.toNode === nodeId && c.toPort === port.id);
+    if (conn) {
+      const srcNode = nodes.find(n => n.id === conn.fromNode);
+      if (srcNode) {
+        if (srcNode.title === '获取当前时间') return 'new Date().toLocaleTimeString()';
+        if (srcNode.title === '格式化日期') {
+          const fmt = srcNode.data?.format || 'HH:mm:ss';
+          return `(() => { const d = new Date(); const p = (v) => String(v).padStart(2,'0'); return "${fmt}".replace("HH",p(d.getHours())).replace("mm",p(d.getMinutes())).replace("ss",p(d.getSeconds())).replace("YYYY",d.getFullYear()).replace("MM",p(d.getMonth()+1)).replace("DD",p(d.getDate())); })()`;
+        }
+      }
+    }
+    return node.data?.[portName.toLowerCase()] ? `"${node.data[portName.toLowerCase()]}"` : '""';
+  };
+
+  const generateActionCode = (action: Node, indent: string): string => {
+    let code = '';
+    if (action.title === '设置文本') {
+      const selector = getInputValue(action.id, '选择器');
+      const text = getInputValue(action.id, '文本');
+      code += `${indent}const el = document.querySelector(${selector});\n`;
+      code += `${indent}if (el) el.textContent = ${text};\n`;
+    } else if (action.title === '设置样式') {
+      const selector = getInputValue(action.id, '选择器');
+      const property = getInputValue(action.id, '属性');
+      const value = getInputValue(action.id, '值');
+      code += `${indent}const el = document.querySelector(${selector});\n`;
+      code += `${indent}if (el) el.style[${property}] = ${value};\n`;
+    }
+    return code;
+  };
+
+  const generateCode = () => {
+    const htmlParts: string[] = [];
+    const outputNodes = nodes.filter(n => n.type === 'output');
+    if (outputNodes.length === 0) {
+      htmlParts.push('<div class="widget">\n  <p id="content">Hello Blueprint!</p>\n</div>');
+    } else {
+      htmlParts.push('<div class="widget">');
+      for (const node of outputNodes) {
+        if (node.title === '创建容器') {
+          const cls = node.data?.class || 'container';
+          htmlParts.push(`  <div class="${cls}"></div>`);
+        } else if (node.title === '创建文本') {
+          const tag = node.data?.tag || 'p';
+          const content = node.data?.content || '';
+          htmlParts.push(`  <${tag} id="text-${node.id.slice(-4)}">${content}</${tag}>`);
+        }
+      }
+      htmlParts.push('</div>');
+    }
+    const html = htmlParts.join('\n');
+
+    let css = '.widget { padding: 16px; color: white; text-align: center; }\n.widget p { font-size: 18px; }';
+
+    let js = '';
     const eventNodes = nodes.filter(n => n.type === 'event');
     
-    eventNodes.forEach(event => {
+    for (const event of eventNodes) {
+      const execPort = event.outputs.find(p => p.name === '执行');
+      if (!execPort) continue;
+      const actions = getConnectedActions(event.id, execPort.id);
+      if (actions.length === 0) continue;
+
+      let body = '';
+      for (const action of actions) {
+        body += generateActionCode(action, '  ');
+      }
+
       if (event.title === '页面加载时') {
-        js += 'document.addEventListener("DOMContentLoaded", () => {\n';
-        js += '  // Generated code\n';
-        js += '});\n';
+        js += `document.addEventListener("DOMContentLoaded", () => {\n${body}});\n\n`;
+      } else if (event.title === '点击时') {
+        js += `document.querySelector(".widget").addEventListener("click", () => {\n${body}});\n\n`;
       } else if (event.title === '定时执行') {
         const interval = event.data?.interval || 1000;
-        js += `setInterval(() => {\n`;
-        js += '  // Generated code\n';
-        js += `}, ${interval});\n`;
+        js += `setInterval(() => {\n${body}}, ${interval});\n\n`;
       }
-    });
+    }
+
+    if (!js && nodes.length > 0) {
+      js = '// 提示：请将事件节点的"执行"端口连接到动作节点\n';
+    }
 
     onGenerateCode(html, css, js);
     setShowGeneratedMsg(true);
@@ -401,7 +489,7 @@ export const BlueprintEditor = ({ onGenerateCode }: BlueprintEditorProps) => {
                     <button
                       onClick={(e) => { e.stopPropagation(); handlePortClick(node.id, port.id, false); }}
                       onMouseDown={(e) => e.stopPropagation()}
-                      className="w-4 h-4 rounded-full border-2 transition-transform hover:scale-125 cursor-crosshair"
+                      className="port-btn w-4 h-4 rounded-full border-2 transition-transform hover:scale-125 cursor-crosshair"
                       style={{ 
                         borderColor: PORT_COLORS[port.type],
                         background: connecting?.portId === port.id ? PORT_COLORS[port.type] : 'transparent',
@@ -416,7 +504,7 @@ export const BlueprintEditor = ({ onGenerateCode }: BlueprintEditorProps) => {
                     <button
                       onClick={(e) => { e.stopPropagation(); handlePortClick(node.id, port.id, true); }}
                       onMouseDown={(e) => e.stopPropagation()}
-                      className="w-4 h-4 rounded-full border-2 transition-transform hover:scale-125 cursor-crosshair"
+                      className="port-btn w-4 h-4 rounded-full border-2 transition-transform hover:scale-125 cursor-crosshair"
                       style={{ 
                         borderColor: PORT_COLORS[port.type],
                         background: connecting?.portId === port.id ? PORT_COLORS[port.type] : 'transparent',

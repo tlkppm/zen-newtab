@@ -34,7 +34,8 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
     applyLocalImage, applyVideo,
     exportLayout, importLayout,
     setBackgroundImage,
-    aiConfig, setAiConfig
+    aiConfig, setAiConfig,
+    floatingBallEnabled, setFloatingBallEnabled
   } = useStore();
 
   const { addToast } = useToastStore();
@@ -148,6 +149,7 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
           { id: 'search-engine', label: '搜索引擎', keywords: ['google', 'bing', 'baidu', 'search'] },
           { id: 'startup', label: '启动设置', keywords: ['startup', 'bookmark', 'open'] },
           { id: 'birthday', label: '生日设置', keywords: ['birthday', 'date', 'party'] },
+          { id: 'floating-ball', label: '浮游球', keywords: ['floating', 'ball', 'translate', '翻译', '悬浮'] },
         ]
       },
       {
@@ -389,6 +391,31 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
                           )}
                         </div>
                       </div>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h4 className="text-sm font-medium text-blue-400 mb-4 uppercase tracking-wider">浮游球</h4>
+                    <div className="bg-zinc-800/30 border border-zinc-800 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-white text-sm font-medium">启用浮游球</div>
+                          <div className="text-zinc-500 text-xs mt-0.5">
+                            在其他网页右侧显示浮游球，可快速翻译、总结页面
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => setFloatingBallEnabled(!floatingBallEnabled)}
+                          className={`w-10 h-5 rounded-full transition-colors relative ${floatingBallEnabled ? 'bg-blue-600' : 'bg-zinc-700'}`}
+                        >
+                          <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${floatingBallEnabled ? 'left-5' : 'left-0.5'}`} />
+                        </button>
+                      </div>
+                      {floatingBallEnabled && !aiConfig.apiKey && (
+                        <div className="text-amber-400/80 text-xs bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                          提示：未配置 AI API，浮游球将使用免费 API（功能受限）。前往 AI 设置配置自定义 API 获得更好体验。
+                        </div>
+                      )}
                     </div>
                   </section>
                 </div>

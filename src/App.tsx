@@ -262,9 +262,17 @@ function App() {
     preBirthdayBackground,
     setPreBirthdayBackground,
     lastGreetingDate,
-    setLastGreetingDate
+    setLastGreetingDate,
+    aiConfig,
+    floatingBallEnabled
   } = useStore();
   const { addToast } = useToastStore();
+
+  useEffect(() => {
+    if (typeof chrome !== 'undefined' && (chrome as any).storage?.local) {
+      (chrome as any).storage.local.set({ aiConfig, floatingBallEnabled });
+    }
+  }, [aiConfig, floatingBallEnabled]);
   
   // Initialize view mode based on settings
   useEffect(() => {
@@ -750,7 +758,7 @@ function App() {
                   <button 
                     onClick={() => setViewMode('ai-chat')}
                     className={`p-2 rounded-full transition-all ${viewMode === 'ai-chat' ? 'bg-white text-black shadow-lg' : 'text-white/60 hover:text-white hover:bg-white/10'}`}
-                    title="Trae 助手"
+                    title="AI 助手"
                     data-ai-entry
                   >
                       <Bot size={20} />
@@ -1319,6 +1327,15 @@ function App() {
         onPreviewBirthday={() => setShowBirthdayGreeting(true)}
       />
       
+      {/* Birthday */}
+      <BirthdaySetupModal />
+      {showBirthdayGreeting && (
+        <BirthdayGreeting onDismiss={() => {
+          setShowBirthdayGreeting(false);
+          setLastGreetingDate(dayjs().format('YYYY-MM-DD'));
+        }} />
+      )}
+
       {/* Update Notification */}
       <UpdateNotification />
       <ToastContainer />
