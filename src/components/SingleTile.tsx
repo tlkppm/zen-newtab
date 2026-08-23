@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { Trash2, Edit2 } from 'lucide-react';
 import { useStore, Tile } from '../store/useStore';
 import { useToastStore } from '../store/useToastStore';
-import * as Icons from 'lucide-react';
 import { getTileImage, deleteTileImage } from '../lib/db';
+import { getLucideIcon } from '../lib/utils';
 import { TileEditor } from './TileEditor';
 
 interface SingleTileProps {
@@ -52,8 +52,7 @@ export const SingleTile = ({ tile, isEditing }: SingleTileProps) => {
   };
 
   const getIcon = (iconName: string) => {
-    // @ts-ignore
-    const Icon = Icons[iconName] || Icons.Link;
+    const Icon = getLucideIcon(iconName);
     return <Icon size={32} className="mb-2 opacity-80 group-hover:opacity-100 transition-opacity" />;
   };
 

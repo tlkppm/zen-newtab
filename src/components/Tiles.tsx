@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useStore, Tile } from '../store/useStore';
-import * as Icons from 'lucide-react';
-import { X, Plus } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getTileImage } from '../lib/db';
+import { getLucideIcon } from '../lib/utils';
 
 const getIcon = (iconName: string) => {
-  // @ts-ignore
-  const Icon = Icons[iconName] || Icons.Link;
+  const Icon = getLucideIcon(iconName);
   return <Icon size={28} className="mb-2" />;
 };
 
@@ -148,8 +147,7 @@ export const TileEditor = ({ isOpen, onClose, onSave }: { isOpen: boolean; onClo
             <label className="text-zinc-400 text-sm block mb-2">图标</label>
             <div className="flex flex-wrap gap-2">
               {ICON_OPTIONS.map((iconName) => {
-                // @ts-ignore
-                const IconComp = Icons[iconName] || Icons.Link;
+                const IconComp = getLucideIcon(iconName);
                 return (
                   <button
                     key={iconName}

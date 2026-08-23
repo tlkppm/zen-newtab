@@ -38,7 +38,7 @@ export interface CustomWidget {
   updatedAt: number;
 }
 
-interface LayoutItem {
+export interface LayoutItem {
   id?: string;
   x: number;
   y: number;
@@ -238,7 +238,7 @@ export const useStore = create<AppState>()(
           // Or just reset everything.
           // For now, let's keep tile layouts if they exist, but reset core ones.
           const currentLayout = state.layout;
-          const newLayout = { ...DEFAULT_LAYOUT };
+          const newLayout: Record<string, LayoutItem> = { ...DEFAULT_LAYOUT };
           
           // Preserve tile layouts but reset their positions? Or just keep them as is?
           // If we want "reset" to mean "restore factory defaults", we might clear tiles.
@@ -246,7 +246,6 @@ export const useStore = create<AppState>()(
           // Let's preserve tile layouts but maybe ensure they are visible?
           Object.keys(currentLayout).forEach(key => {
               if (key.startsWith('tile_')) {
-                  // @ts-ignore
                   newLayout[key] = currentLayout[key];
               }
           });

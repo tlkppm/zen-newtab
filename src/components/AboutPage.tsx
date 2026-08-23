@@ -29,11 +29,23 @@ export const AboutPage = () => {
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   
-  const version = '1.1.0';
-  const buildDate = '2026-04-13';
+  const version = '1.1.1';
+  const buildDate = '2026-08-23';
   const repoUrl = 'https://github.com/tlkppm/zen-newtab';
 
   const changelog = [
+    {
+      version: '1.1.1',
+      date: '2026-08-23',
+      tag: `${repoUrl}/releases/tag/v1.1.1`,
+      changes: [
+        '代码结构重构：主界面拆分为独立组件与 hooks，主文件从 1386 行精简至约 380 行',
+        '移除未使用的依赖 react-router-dom 与 vite-plugin-trae-solo-badge',
+        '消除全部 TypeScript @ts-ignore 抑制标记，补全类型定义',
+        '修复组件拖拽到坐标 0 时刷新后跳回默认位置的问题',
+        '清理主界面遗留的无效状态与死代码',
+      ]
+    },
     {
       version: '1.1.0',
       date: '2026-04-13',
@@ -195,7 +207,6 @@ export const AboutPage = () => {
     { name: 'clsx', version: '2.1.1', license: 'MIT', url: 'https://github.com/lukeed/clsx' },
     { name: 'tailwind-merge', version: '3.4.0', license: 'MIT', url: 'https://github.com/dcastil/tailwind-merge' },
     { name: 'lunar-javascript', version: '1.7.7', license: 'MIT', url: 'https://github.com/6tail/lunar-javascript' },
-    { name: 'React Router DOM', version: '7.13.0', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
   ];
 
   const tabs = [
