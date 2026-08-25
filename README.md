@@ -1,103 +1,93 @@
-# Zen New Tab | 静谧新标签页
+<div align="center">
 
-A minimalist, elegant new tab page extension for Chrome and Edge.
+<img src="public/icon128.png" width="88" alt="Zen New Tab" />
 
-一款极简、优雅的 Chrome/Edge 新标签页扩展。
+# 静谧新标签页
 
+**Zen New Tab — A minimalist, widget-rich new tab page for Chrome & Edge**
+
+极简 · 自由布局 · 34 个内置组件 · AI 助手 · 数据全本地
+
+[![Release](https://img.shields.io/github/v/release/tlkppm/zen-newtab)](https://github.com/tlkppm/zen-newtab/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
----
+[快速开始](#快速开始) · [功能总览](#功能总览) · [使用指南](#使用指南) · [权限说明](#权限说明) · [参与开发](#参与开发) · [常见问题](#常见问题)
 
-## Table of Contents
-
-- [English](#english)
-  - [Features](#features)
-  - [Installation](#installation)
-  - [Development](#development)
-  - [Tech Stack](#tech-stack)
-- [中文](#中文)
-  - [功能特性](#功能特性)
-  - [安装方式](#安装方式)
-  - [开发调试](#开发调试)
-  - [技术栈](#技术栈)
-- [Contributing](#contributing)
-- [License](#license)
-- [Code of Conduct](#code-of-conduct)
+</div>
 
 ---
 
-## English
+## 项目简介
 
-### Features
+静谧新标签页把浏览器的默认新标签页替换为一块可自由布置的个人面板：
 
-| Feature | Description |
-|---------|-------------|
-| **Customizable Backgrounds** | Support for custom images and videos |
-| **Live Clock** | Display current time with optional seconds |
-| **Smart Search** | Google, Bing, and Baidu with real-time suggestions |
-| **Bookmarks** | Quick access to your favorite sites |
-| **Weather Widget** | Real-time weather based on your location |
-| **Daily Quote** | Inspirational quotes to start your day |
-| **Media Player** | Control browser audio from any tab |
-| **Drag & Resize** | Fully customizable layout system |
-| **Layout Sharing** | Share your layout configuration with others |
+- **一切皆组件**：时钟、搜索、待办、黄历、计算器等 34 个内置组件，按需开关，自由拖拽摆放
+- **一切皆本地**：布局、待办、打卡等数据保存在浏览器本地，不经过任何第三方服务器
+- **可扩展**：内置 Monaco 代码编辑器，支持用 HTML/CSS/JS 编写自己的组件；AI 能力支持接入任意兼容服务
 
-### Installation
+## 功能总览
 
-#### From Source
+### 布局系统
 
-```bash
-git clone https://github.com/tlkppm/zen-newtab.git
-cd zen-newtab
-npm install
-npm run build
-```
-
-Then load the `dist` folder as an unpacked extension in Chrome/Edge:
-
-1. Open `chrome://extensions` or `edge://extensions`
-2. Enable "Developer mode"
-3. Click "Load unpacked" and select the `dist` folder
-
-### Development
-
-```bash
-npm run dev
-```
-
-### Tech Stack
-
-| Technology | Purpose |
-|------------|---------|
-| React 18 | UI Framework |
-| TypeScript | Type Safety |
-| Vite | Build Tool |
-| Tailwind CSS | Styling |
-| Zustand | State Management |
-| Lucide | Icons |
-
----
-
-## 中文
-
-### 功能特性
-
-| 功能 | 描述 |
+| 能力 | 说明 |
 |------|------|
-| **自定义背景** | 支持自定义图片和视频背景 |
-| **实时时钟** | 显示当前时间，可选秒数显示 |
-| **智能搜索** | 支持 Google、Bing、百度，带实时搜索建议 |
-| **书签管理** | 快速访问收藏夹 |
-| **天气组件** | 基于地理位置的实时天气 |
-| **每日一言** | 开启美好一天的励志语录 |
-| **媒体播放器** | 控制任意标签页的音频播放 |
-| **拖拽调整** | 完全自定义的布局系统 |
-| **布局分享** | 与他人分享你的布局配置 |
+| 拖拽与缩放 | 编辑模式下任意组件可拖动、调整尺寸 |
+| 吸附对齐 | 拖动时自动吸附其他组件边缘、中心与屏幕中线，显示参考线 |
+| 分类开关 | 右键菜单中组件按六类分组，一键显示或隐藏 |
+| 布局分享 | 布局导出为 `ZEN://` 分享码；剪贴板中的分享码自动识别并提示导入 |
+| 磁贴与拼图 | 自定义图标与颜色的快捷磁贴，支持将一张图片切片为磁贴拼图 |
 
-### 安装方式
+### 内置组件（34 个）
 
-#### 从源码构建
+| 分类 | 组件 |
+|------|------|
+| 时间（10） | 数字时钟、日期、日历（含农历与节假日）、表盘时钟、世界时钟、倒数日、纪念日、秒表、计时器、时间进度 |
+| 效率（6） | 搜索、收藏、待办、便签、番茄钟、习惯打卡 |
+| 工具（6） | 开发工具箱、计算器、单位换算、密码生成、颜色工具、字数统计 |
+| 身心（4） | 白噪音、深呼吸、护眼提醒（20-20-20 法则）、喝水打卡 |
+| 资讯（6） | 天气、每日一言、媒体播放器、今日黄历（宜忌干支）、月相、每日一句 |
+| 趣味（2） | 随机决定、骰子 |
+
+### AI 能力
+
+| 能力 | 说明 |
+|------|------|
+| AI 对话 | 流式响应，支持 OpenAI、Claude、DeepSeek 及任意兼容端点 |
+| 联网工具 | 对话中支持搜索与网页内容获取 |
+| 网页悬浮球 | 注入任意网页的悬浮助手，支持整页翻译（悬浮查看原文）与页面总结 |
+
+### 浏览器集成
+
+| 能力 | 说明 |
+|------|------|
+| 收藏夹 | 树形浏览书签并快速打开 |
+| 历史记录 | 搜索与清理浏览历史 |
+| 媒体控制 | 控制任意标签页的音频播放 |
+| 扩展管理 | 查看、启停、卸载已安装扩展 |
+| 下载通知 | 下载完成后系统通知提醒 |
+
+### 个性化
+
+| 能力 | 说明 |
+|------|------|
+| 背景 | 图片或视频背景，支持链接与本地文件（本地文件存入 IndexedDB） |
+| 搜索引擎 | Google、Bing、百度，附实时搜索建议 |
+| 导航栏 | 顶部、底部或浮动三种位置，毛玻璃、纯色、透明三种样式 |
+| 生日模式 | 生日当天自动播放祝福动画并更换主题背景 |
+
+## 快速开始
+
+### 方式一：从 Release 安装（推荐）
+
+1. 前往[最新发布页](https://github.com/tlkppm/zen-newtab/releases/latest)下载 `zen-newtab.zip`
+2. 解压到一个固定的本地文件夹（安装后请勿删除）
+3. 打开 `chrome://extensions` 或 `edge://extensions`
+4. 开启右上角"开发者模式"
+5. 点击"加载已解压的扩展程序"，选择解压后的文件夹
+6. 新建标签页即可看到效果
+
+### 方式二：从源码构建
 
 ```bash
 git clone https://github.com/tlkppm/zen-newtab.git
@@ -106,45 +96,106 @@ npm install
 npm run build
 ```
 
-然后在浏览器中加载扩展：
+构建产物在 `dist` 文件夹，按方式一的第 3-6 步加载。
 
-1. 打开 `chrome://extensions` 或 `edge://extensions`
-2. 启用"开发者模式"
-3. 点击"加载已解压的扩展程序"并选择 `dist` 文件夹
+## 使用指南
 
-### 开发调试
+### 右键菜单
 
-```bash
-npm run dev
+在新标签页任意位置点击右键，打开控制菜单：
+
+- **组件开关**：34 个组件按"时间、效率、工具、身心、资讯、趣味"分组，点击图标切换显示
+- **编辑布局**：进入编辑模式后拖动组件位置、拖拽右下角调整大小，完成后点击顶部"完成"
+- **添加磁贴 / 图片拼图 / 自定义组件**：创建快捷入口与个人组件
+- **页面设置**：背景、搜索引擎、导航栏、AI、生日、悬浮球等全部设置项
+- **重置布局**：恢复默认组件位置（磁贴布局保留）
+
+### 布局分享
+
+在设置中导出布局分享码发给他人；对方复制后打开新标签页会自动弹出导入确认。
+
+### AI 助手
+
+在"页面设置"中填写服务端点、密钥与模型即可使用。支持 OpenAI、Claude、DeepSeek 或任何兼容 OpenAI 格式的自建服务；密钥仅保存在浏览器本地。
+
+### 网页悬浮球
+
+在设置中开启后，任意网页右侧会出现悬浮球，提供整页翻译、页面总结与快捷新标签页入口。不需要时可随时在设置中关闭。
+
+## 权限说明
+
+本扩展申请的浏览器权限及用途如下，所有数据均在本地处理：
+
+| 权限 | 用途 |
+|------|------|
+| `storage` | 保存布局、设置与组件数据 |
+| `bookmarks` | 收藏夹组件与书签页展示 |
+| `favicon` | 显示网站图标 |
+| `history` | 历史记录页查询与删除 |
+| `tabs` / `scripting` | 媒体播放器控制标签页音频、悬浮球功能 |
+| `management` | 扩展程序管理页 |
+| `notifications` / `downloads` | 下载完成通知 |
+| 全站点访问 | 搜索建议请求、悬浮球注入、AI 服务连接 |
+
+## 参与开发
+
+### 环境与命令
+
+| 命令 | 用途 |
+|------|------|
+| `npm run dev` | 启动开发服务器 |
+| `npm run check` | TypeScript 类型检查 |
+| `npm run lint` | ESLint 检查 |
+| `npm run build` | 生产构建至 `dist` |
+
+### 项目结构
+
+```
+public/              扩展清单、后台 Service Worker、悬浮球内容脚本
+src/
+  components/        功能组件（搜索、日历、AI 对话、设置等）
+    widgets/         独立小组件（计算器、黄历、月相等）
+  hooks/             对齐参考线、生日模式、剪贴板分享码
+  store/             Zustand 状态（布局、磁贴、设置，持久化至本地）
+  lib/               AI 服务适配层、IndexedDB 封装、工具函数
+docs/                GitHub Pages（扩展自更新清单 updates.xml）
+.github/workflows/   发布流水线
 ```
 
 ### 技术栈
 
 | 技术 | 用途 |
 |------|------|
-| React 18 | UI 框架 |
-| TypeScript | 类型安全 |
+| React 18 + TypeScript | UI 与类型安全 |
 | Vite | 构建工具 |
 | Tailwind CSS | 样式 |
-| Zustand | 状态管理 |
+| Zustand | 状态管理与持久化 |
 | Lucide | 图标库 |
+| lunar-javascript | 农历、黄历与节气 |
+| Monaco Editor | 自定义组件代码编辑 |
 
----
+### 发布流程
 
-## Contributing
+推送 `v*` 标签后，GitHub Actions 自动完成：构建、打包 `zen-newtab.zip`、创建 GitHub Release、部署 `docs/` 到 GitHub Pages。已安装的扩展通过 `updates.xml` 感知新版本。
 
-We welcome contributions from everyone. Please read our [Contributing Guidelines](CONTRIBUTING.md) before submitting a pull request.
+## 常见问题
 
-欢迎任何形式的贡献。提交 PR 前请阅读 [贡献指南](CONTRIBUTING.md)。
+**组件不小心拖乱了怎么办？**
+右键菜单选择"重置布局"，恢复默认位置；磁贴布局会保留。
 
-## License
+**我的数据存储在哪里？**
+布局与设置存于浏览器 localStorage，背景图片视频等大文件存于 IndexedDB，全部在本地；卸载扩展会清除这些数据。
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+**AI 功能是否必须配置？**
+不是。AI 对话与悬浮球为可选功能，不配置不影响其他组件使用。
 
-本项目采用 MIT 许可证。详见 [LICENSE](LICENSE) 文件。
+**如何更新版本？**
+从 Release 安装的用户下载新版 zip 覆盖原文件夹后，在扩展管理页点击刷新即可；布局数据不受影响。
 
-## Code of Conduct
+## 更新日志
 
-This project adheres to the Contributor Covenant [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
+完整更新历史见 [Releases](https://github.com/tlkppm/zen-newtab/releases)，或在扩展内打开"关于"页查看。
 
-本项目遵循 [行为准则](CODE_OF_CONDUCT.md)。参与本项目即表示您同意遵守此准则。
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。欢迎任何形式的贡献，提交 PR 前请阅读[贡献指南](CONTRIBUTING.md)与[行为准则](CODE_OF_CONDUCT.md)。

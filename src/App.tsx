@@ -37,6 +37,26 @@ import { ContextMenu } from './components/ContextMenu';
 import { ClipboardImportPrompt } from './components/ClipboardImportPrompt';
 import { useBirthdayMode } from './hooks/useBirthdayMode';
 import { useClipboardShareCode } from './hooks/useClipboardShareCode';
+import { AnalogClock } from './components/widgets/AnalogClock';
+import { WorldClock } from './components/widgets/WorldClock';
+import { CountdownDay } from './components/widgets/CountdownDay';
+import { DaysCounter } from './components/widgets/DaysCounter';
+import { Stopwatch } from './components/widgets/Stopwatch';
+import { QuickTimer } from './components/widgets/QuickTimer';
+import { TimeProgress } from './components/widgets/TimeProgress';
+import { Calculator } from './components/widgets/Calculator';
+import { UnitConverter } from './components/widgets/UnitConverter';
+import { PasswordGenerator } from './components/widgets/PasswordGenerator';
+import { ColorTool } from './components/widgets/ColorTool';
+import { TextCounter } from './components/widgets/TextCounter';
+import { RandomPicker } from './components/widgets/RandomPicker';
+import { DiceRoller } from './components/widgets/DiceRoller';
+import { Affirmation } from './components/widgets/Affirmation';
+import { MoonPhase } from './components/widgets/MoonPhase';
+import { HabitTracker } from './components/widgets/HabitTracker';
+import { WaterTracker } from './components/widgets/WaterTracker';
+import { EyeRest } from './components/widgets/EyeRest';
+import { LunarAlmanac } from './components/widgets/LunarAlmanac';
 
 const HOME_WIDGETS: {
     id: string;
@@ -57,6 +77,26 @@ const HOME_WIDGETS: {
     { id: 'devUtils', defaults: { x: -300, y: -200, w: 300, h: 300, visible: false }, render: () => <DevUtils /> },
     { id: 'focusSounds', defaults: { x: 300, y: 200, w: 280, h: 240, visible: false }, render: () => <FocusSounds /> },
     { id: 'deepBreath', defaults: { x: 0, y: 0, w: 300, h: 300, visible: false }, render: () => <DeepBreath /> },
+    { id: 'analogClock', defaults: { x: -450, y: -250, w: 200, h: 200, visible: false }, render: () => <AnalogClock /> },
+    { id: 'worldClock', defaults: { x: 450, y: -250, w: 260, h: 220, visible: false }, render: () => <WorldClock /> },
+    { id: 'countdownDay', defaults: { x: -450, y: 40, w: 220, h: 170, visible: false }, render: () => <CountdownDay /> },
+    { id: 'daysCounter', defaults: { x: 450, y: 40, w: 220, h: 170, visible: false }, render: () => <DaysCounter /> },
+    { id: 'stopwatch', defaults: { x: -180, y: -260, w: 240, h: 210, visible: false }, render: () => <Stopwatch /> },
+    { id: 'quickTimer', defaults: { x: 180, y: -260, w: 240, h: 200, visible: false }, render: () => <QuickTimer /> },
+    { id: 'timeProgress', defaults: { x: 0, y: -280, w: 300, h: 190, visible: false }, render: () => <TimeProgress /> },
+    { id: 'calculator', defaults: { x: -520, y: 0, w: 230, h: 300, visible: false }, render: () => <Calculator /> },
+    { id: 'unitConverter', defaults: { x: 520, y: 0, w: 260, h: 250, visible: false }, render: () => <UnitConverter /> },
+    { id: 'passwordGen', defaults: { x: -250, y: 260, w: 270, h: 220, visible: false }, render: () => <PasswordGenerator /> },
+    { id: 'colorTool', defaults: { x: 250, y: 260, w: 250, h: 230, visible: false }, render: () => <ColorTool /> },
+    { id: 'textCounter', defaults: { x: 0, y: 320, w: 300, h: 230, visible: false }, render: () => <TextCounter /> },
+    { id: 'randomPicker', defaults: { x: -520, y: 280, w: 240, h: 260, visible: false }, render: () => <RandomPicker /> },
+    { id: 'diceRoller', defaults: { x: 520, y: 280, w: 220, h: 170, visible: false }, render: () => <DiceRoller /> },
+    { id: 'affirmation', defaults: { x: 0, y: -140, w: 320, h: 140, visible: false }, render: () => <Affirmation /> },
+    { id: 'moonPhase', defaults: { x: -160, y: 110, w: 190, h: 200, visible: false }, render: () => <MoonPhase /> },
+    { id: 'habitTracker', defaults: { x: 160, y: 110, w: 300, h: 250, visible: false }, render: () => <HabitTracker /> },
+    { id: 'waterTracker', defaults: { x: -350, y: -110, w: 220, h: 190, visible: false }, render: () => <WaterTracker /> },
+    { id: 'eyeRest', defaults: { x: 350, y: -110, w: 220, h: 190, visible: false }, render: () => <EyeRest /> },
+    { id: 'lunarAlmanac', defaults: { x: 0, y: 130, w: 280, h: 250, visible: false }, render: () => <LunarAlmanac /> },
 ];
 
 function App() {

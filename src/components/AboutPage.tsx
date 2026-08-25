@@ -29,11 +29,25 @@ export const AboutPage = () => {
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   
-  const version = '1.1.1';
-  const buildDate = '2026-08-23';
+  const version = '1.2.0';
+  const buildDate = '2026-08-25';
   const repoUrl = 'https://github.com/tlkppm/zen-newtab';
 
   const changelog = [
+    {
+      version: '1.2.0',
+      date: '2026-08-25',
+      tag: `${repoUrl}/releases/tag/v1.2.0`,
+      changes: [
+        '新增 20 个小组件，内置组件总数达 34 个',
+        '时间类：表盘时钟、世界时钟、倒数日、纪念日、秒表、计时器、时间进度',
+        '工具类：计算器、单位换算、密码生成、颜色工具、字数统计',
+        '健康类：习惯打卡、喝水打卡、护眼提醒（20-20-20 法则）',
+        '信息类：今日黄历（宜忌干支）、月相、每日一句',
+        '趣味类：随机决定、骰子',
+        '右键菜单重构：组件开关按六类分组，支持滚动与屏幕边缘自适应定位',
+      ]
+    },
     {
       version: '1.1.1',
       date: '2026-08-23',
