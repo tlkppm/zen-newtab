@@ -9,6 +9,7 @@ import { useStore } from '../store/useStore';
 import { saveImageToDB, saveVideoToDB, clearVideoFromDB, getImageFromDB, getVideoFromDB } from '../lib/db';
 import { useToastStore } from '../store/useToastStore';
 import { AIService, detectProvider, getDefaultEndpoint, normalizeEndpoint, validateEndpoint, validateApiKey, AIProvider } from '../lib/aiService';
+import { getCurrentVersion } from '../lib/updateService';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -291,7 +292,7 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
           
           <div className="p-4 border-t border-zinc-800">
             <div className="text-xs text-center text-zinc-600">
-              Zen New Tab v1.0.0
+              Zen New Tab v{getCurrentVersion()}
             </div>
           </div>
         </div>
@@ -366,10 +367,10 @@ export const SettingsModal = ({ isOpen, onClose, onPreviewBirthday }: SettingsMo
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          {birthday && birthday !== 'skip' && onPreviewBirthday && (
+                          {onPreviewBirthday && (
                             <button 
                               onClick={() => { onClose(); setTimeout(onPreviewBirthday, 100); }}
-                              className="px-3 py-1.5 bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 text-xs rounded-lg transition-colors border border-pink-500/20"
+                              className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs rounded-lg transition-colors border border-amber-500/20"
                             >
                               预览祝福
                             </button>

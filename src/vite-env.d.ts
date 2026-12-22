@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 declare global {
+  const __APP_VERSION__: string;
+  const __BUILD_DATE__: string;
   const chrome: {
     bookmarks?: {
       getTree: (callback: (results: chrome.bookmarks.BookmarkTreeNode[]) => void) => void;
@@ -21,6 +23,8 @@ declare global {
     runtime?: {
       lastError?: { message?: string };
       id?: string;
+      getURL?: (path: string) => string;
+      getManifest?: () => { version: string; name?: string };
       sendMessage: (message: any, callback?: (response: any) => void) => void;
     };
     notifications?: {

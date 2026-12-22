@@ -104,6 +104,7 @@ function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('home');
   const [isEditingLayout, setIsEditingLayout] = useState(false);
   const [showBirthdayGreeting, setShowBirthdayGreeting] = useState(false);
+  const [isBirthdayPreview, setIsBirthdayPreview] = useState(false);
   
   const { 
     layout,
@@ -137,7 +138,12 @@ function App() {
     }
   }, []);
 
-  useBirthdayMode(() => setShowBirthdayGreeting(true));
+  const handleAutoShowBirthday = useCallback(() => {
+    setIsBirthdayPreview(false);
+    setShowBirthdayGreeting(true);
+  }, []);
+
+  useBirthdayMode(handleAutoShowBirthday);
 
   const [isTileEditorOpen, setIsTileEditorOpen] = useState(false);
   const [isPhotoGridOpen, setIsPhotoGridOpen] = useState(false);
@@ -391,7 +397,10 @@ function App() {
       <SettingsModal 
         isOpen={isSettingsOpen} 
         onClose={() => setIsSettingsOpen(false)}
-        onPreviewBirthday={() => setShowBirthdayGreeting(true)}
+        onPreviewBirthday={() => {
+          setIsBirthdayPreview(true);
+          setShowBirthdayGreeting(true);
+        }}
       />
       
       {/* Birthday */}
@@ -399,7 +408,10 @@ function App() {
       {showBirthdayGreeting && (
         <BirthdayGreeting onDismiss={() => {
           setShowBirthdayGreeting(false);
-          setLastGreetingDate(dayjs().format('YYYY-MM-DD'));
+          if (!isBirthdayPreview) {
+            setLastGreetingDate(dayjs().format('YYYY-MM-DD'));
+          }
+          setIsBirthdayPreview(false);
         }} />
       )}
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Github, ExternalLink, ChevronRight, Shield, FileText, Scale, Package, History, AlertCircle, Tag, RefreshCw, Sparkles } from 'lucide-react';
+import { Github, ExternalLink, ChevronRight, Shield, FileText, Scale, Package, History, AlertCircle, Tag, RefreshCw, Sparkles, Download } from 'lucide-react';
+import { UpdateInfo, checkForUpdates, getCurrentVersion, getBuildDate } from '../lib/updateService';
 
 type TabType = 'about' | 'changelog' | 'licenses' | 'privacy';
 
@@ -14,26 +15,29 @@ const AppIcon = () => (
   </svg>
 );
 
-interface UpdateInfo {
-  hasUpdate: boolean;
-  currentVersion: string;
-  latestVersion: string;
-  releaseUrl: string;
-  releaseNotes?: string;
-  publishedAt?: string;
-  error?: string;
-}
-
 export const AboutPage = () => {
   const [activeTab, setActiveTab] = useState<TabType>('about');
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   
-  const version = '1.2.0';
-  const buildDate = '2026-08-25';
+  const version = getCurrentVersion();
+  const buildDate = getBuildDate();
   const repoUrl = 'https://github.com/tlkppm/zen-newtab';
 
   const changelog = [
+    {
+      version: '1.2.1',
+      date: '2026-12-23',
+      tag: `${repoUrl}/releases/tag/v1.2.1`,
+      changes: [
+        '修复无 VPN 环境下天气定位只能到市级的问题，精准解析并展示至区县辖区',
+        '重构天气定位链路：接入国内区县级 IP 定位源、简体中文逆地理编码及分流代理坐标隔离，新增手动搜索切换地区与重新定位功能',
+        '全面重写生日祝福界面：采用静谧星夜暖烛主题与定制艺术视觉素材，新增暗金火漆信封、农历生辰印记、烛光许愿特效、多组诗意寄语切换与音乐渐入渐出控制',
+        '修复生日模式依赖失效外部生图地址与预览模式污染当日触发状态的问题',
+        '修复更新检测硬编码旧版本号导致的误报问题，统一全应用版本来源并接入多源兜底、缓存节流、直链下载更新包及区分稍后提醒与忽略版本',
+        '修复 CI 发布流程自动同步 docs 版本元数据，并移除 tsconfig.json 中已废弃的 baseUrl 配置',
+      ]
+    },
     {
       version: '1.2.0',
       date: '2026-08-25',
@@ -267,30 +271,8 @@ export const AboutPage = () => {
                   onClick={async () => {
                     setChecking(true);
                     setUpdateInfo(null);
-                    try {
-                      const res = await fetch('https://api.github.com/repos/tlkppm/zen-newtab/releases/latest');
-                      const data = await res.json();
-                      const latestVersion = data.tag_name?.replace('v', '') || version;
-                      const parts1 = latestVersion.split('.').map(Number);
-                      const parts2 = version.split('.').map(Number);
-                      let hasUpdate = false;
-                      for (let i = 0; i < Math.max(parts1.length, parts2.length); i++) {
-                        const p1 = parts1[i] || 0;
-                        const p2 = parts2[i] || 0;
-                        if (p1 > p2) { hasUpdate = true; break; }
-                        if (p1 < p2) break;
-                      }
-                      setUpdateInfo({
-                        hasUpdate,
-                        currentVersion: version,
-                        latestVersion,
-                        releaseUrl: data.html_url || '',
-                        releaseNotes: data.body || '',
-                        publishedAt: data.published_at || ''
-                      });
-                    } catch (err) {
-                      setUpdateInfo({ hasUpdate: false, currentVersion: version, latestVersion: version, releaseUrl: '', error: '检查更新失败' });
-                    }
+                    const info = await checkForUpdates({ force: true });
+                    setUpdateInfo(info);
                     setChecking(false);
                   }}
                   disabled={checking}
@@ -300,14 +282,25 @@ export const AboutPage = () => {
                   {checking ? '检查中...' : '检查更新'}
                 </button>
                 {updateInfo && (
-                  <div className={`mt-2 p-2 rounded-lg text-xs ${updateInfo.hasUpdate ? 'bg-green-500/10 border border-green-500/20' : 'bg-zinc-800/50 border border-zinc-700'}`}>
+                  <div className={`mt-2 p-2.5 rounded-lg text-xs ${updateInfo.hasUpdate ? 'bg-green-500/10 border border-green-500/20' : 'bg-zinc-800/50 border border-zinc-700'}`}>
                     {updateInfo.error ? (
                       <span className="text-red-400">检查失败: {updateInfo.error}</span>
                     ) : updateInfo.hasUpdate ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Sparkles size={14} className="text-green-400" />
                         <span className="text-green-400">发现新版本: v{updateInfo.latestVersion}</span>
-                        <a href={updateInfo.releaseUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline ml-2">查看</a>
+                        <a
+                          href={updateInfo.downloadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white transition-colors ml-1"
+                        >
+                          <Download size={12} />
+                          下载更新包
+                        </a>
+                        <a href={updateInfo.releaseUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
+                          查看详情
+                        </a>
                       </div>
                     ) : (
                       <span className="text-zinc-400">已是最新版本 (v{updateInfo.currentVersion})</span>

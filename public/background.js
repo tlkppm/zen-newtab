@@ -106,33 +106,195 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return false;
   }
   
+  if (request.type === 'GET_IP_LOCATION') {
+    (async () => {
+      const fetchJson = async (url, ms = 4500) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal });
+          if (!res.ok) return null;
+          return await res.json();
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const uapis = await fetchJson('https://uapis.cn/api/v1/network/myip');
+      if (uapis && Number.isFinite(Number(uapis.latitude)) && Number.isFinite(Number(uapis.longitude))) {
+        const parts = typeof uapis.region === 'string' ? uapis.region.split(/\s+/) : [];
+        sendResponse({
+          success: true,
+          data: {
+            lat: Number(uapis.latitude),
+            lon: Number(uapis.longitude),
+            province: parts[1] || '',
+            city: parts[2] || '',
+            district: parts[3] || '',
+            isChina: parts[0] === '中国'
+          }
+        });
+        return;
+      }
+
+      const ip9 = await fetchJson('https://ip9.com.cn/get');
+      if (ip9?.data && Number.isFinite(Number(ip9.data.lat)) && Number.isFinite(Number(ip9.data.lng))) {
+        sendResponse({
+          success: true,
+          data: {
+            lat: Number(ip9.data.lat),
+            lon: Number(ip9.data.lng),
+            province: ip9.data.prov || '',
+            city: ip9.data.city || '',
+            district: ip9.data.area || '',
+            isChina: String(ip9.data.country_code || '').toLowerCase() === 'cn'
+          }
+        });
+        return;
+      }
+
+      const bili = await fetchJson('https://api.live.bilibili.com/xlive/web-room/v1/index/getIpInfo');
+      if (bili?.data && Number.isFinite(Number(bili.data.latitude)) && Number.isFinite(Number(bili.data.longitude))) {
+        sendResponse({
+          success: true,
+          data: {
+            lat: Number(bili.data.latitude),
+            lon: Number(bili.data.longitude),
+            province: bili.data.province || '',
+            city: bili.data.city || '',
+            district: '',
+            isChina: bili.data.country === '中国'
+          }
+        });
+        return;
+      }
+
+      sendResponse({ success: false });
+    })();
+    return true;
+  }
+
   // Check for updates
   if (request.type === 'CHECK_UPDATE') {
     const currentVersion = chrome.runtime.getManifest().version;
-    console.log('[BG] CHECK_UPDATE - Current version:', currentVersion);
-    fetch('https://api.github.com/repos/tlkppm/zen-newtab/releases/latest')
-      .then(res => {
-        console.log('[BG] GitHub API response status:', res.status);
-        return res.json();
-      })
-      .then(data => {
-        console.log('[BG] GitHub API data:', data);
-        const latestVersion = data.tag_name?.replace('v', '') || currentVersion;
-        const hasUpdate = compareVersions(latestVersion, currentVersion) > 0;
-        console.log('[BG] Latest version:', latestVersion, 'Has update:', hasUpdate);
-        sendResponse({
-          hasUpdate,
-          currentVersion,
-          latestVersion,
-          releaseUrl: data.html_url || '',
-          releaseNotes: data.body || '',
-          publishedAt: data.published_at || ''
+    const repoUrl = 'https://github.com/tlkppm/zen-newtab';
+    const defaultDownloadUrl = `${repoUrl}/releases/latest/download/zen-newtab.zip`;
+
+    const fetchWithTimeout = async (url, opts = {}, ms = 7000) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, { ...opts, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const normalizeVersion = (v) => String(v || '').trim().replace(/^v/i, '');
+
+    (async () => {
+      let lastError = '无法连接更新服务器';
+
+      try {
+        const res = await fetchWithTimeout('https://api.github.com/repos/tlkppm/zen-newtab/releases/latest', {
+          headers: { Accept: 'application/vnd.github+json' },
+          cache: 'no-store'
         });
-      })
-      .catch((err) => {
-        console.error('[BG] CHECK_UPDATE error:', err);
-        sendResponse({ hasUpdate: false, currentVersion, error: '检查更新失败' });
+        if (res.ok) {
+          const data = await res.json();
+          const latestVersion = normalizeVersion(data.tag_name);
+          if (latestVersion) {
+            const zipAsset = Array.isArray(data.assets)
+              ? data.assets.find((a) => typeof a.name === 'string' && a.name.endsWith('.zip'))
+              : null;
+            sendResponse({
+              hasUpdate: compareVersions(latestVersion, currentVersion) > 0,
+              currentVersion,
+              latestVersion,
+              releaseUrl: data.html_url || `${repoUrl}/releases/tag/v${latestVersion}`,
+              downloadUrl: zipAsset?.browser_download_url || defaultDownloadUrl,
+              releaseNotes: data.body || '',
+              publishedAt: data.published_at || '',
+              source: 'github-api'
+            });
+            return;
+          }
+        } else if (res.status === 403) {
+          lastError = 'GitHub API 请求受限，正在切换备用源';
+        } else {
+          lastError = `GitHub API HTTP ${res.status}`;
+        }
+      } catch (err) {
+        lastError = err?.message || 'GitHub API 请求超时';
+      }
+
+      try {
+        const res = await fetchWithTimeout(
+          `https://cdn.jsdelivr.net/gh/tlkppm/zen-newtab@main/public/manifest.json?t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
+        if (res.ok) {
+          const manifest = await res.json();
+          const latestVersion = normalizeVersion(manifest.version);
+          if (latestVersion) {
+            sendResponse({
+              hasUpdate: compareVersions(latestVersion, currentVersion) > 0,
+              currentVersion,
+              latestVersion,
+              releaseUrl: `${repoUrl}/releases/tag/v${latestVersion}`,
+              downloadUrl: defaultDownloadUrl,
+              releaseNotes: '',
+              publishedAt: '',
+              source: 'jsdelivr'
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        lastError = err?.message || lastError;
+      }
+
+      try {
+        const res = await fetchWithTimeout(
+          `https://tlkppm.github.io/zen-newtab/updates.xml?t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
+        if (res.ok) {
+          const xml = await res.text();
+          const versionMatch = xml.match(/version=['"]([^'"]+)['"]/i);
+          const codebaseMatch = xml.match(/codebase=['"]([^'"]+)['"]/i);
+          const latestVersion = normalizeVersion(versionMatch?.[1]);
+          if (latestVersion) {
+            sendResponse({
+              hasUpdate: compareVersions(latestVersion, currentVersion) > 0,
+              currentVersion,
+              latestVersion,
+              releaseUrl: `${repoUrl}/releases/tag/v${latestVersion}`,
+              downloadUrl: codebaseMatch?.[1] || defaultDownloadUrl,
+              releaseNotes: '',
+              publishedAt: '',
+              source: 'updates-xml'
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        lastError = err?.message || lastError;
+      }
+
+      sendResponse({
+        hasUpdate: false,
+        currentVersion,
+        latestVersion: currentVersion,
+        releaseUrl: `${repoUrl}/releases/latest`,
+        downloadUrl: defaultDownloadUrl,
+        releaseNotes: '',
+        publishedAt: '',
+        error: lastError
       });
+    })();
     return true;
   }
   

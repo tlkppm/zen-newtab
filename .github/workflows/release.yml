@@ -49,6 +49,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Sync version metadata in docs
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          sed -i "s/version='[^']*'/version='${VERSION}'/" docs/updates.xml
+          sed -i "s/Current Version: [0-9.]*/Current Version: ${VERSION}/" docs/index.html
+
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:

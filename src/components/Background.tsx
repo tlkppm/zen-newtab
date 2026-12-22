@@ -58,6 +58,17 @@ export const Background = () => {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [videoUrl, isBirthdayMode]);
 
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  const birthdaySceneUrl =
+    typeof chrome !== 'undefined' && chrome.runtime?.getURL
+      ? chrome.runtime.getURL('birthday-scene.jpg')
+      : '/birthday-scene.jpg';
+  const birthdayVideoUrl =
+    typeof chrome !== 'undefined' && chrome.runtime?.getURL
+      ? chrome.runtime.getURL('birthday-video.mp4')
+      : '/birthday-video.mp4';
+
   const displayImageUrl = localImageUrl || backgroundImage || randomBgUrl;
 
   const videoStyle: React.CSSProperties = {
@@ -68,17 +79,27 @@ export const Background = () => {
   return (
     <div className="fixed inset-0 -z-10 bg-black overflow-hidden h-screen w-screen">
       {isBirthdayMode ? (
-        <video
+        videoFailed ? (
+          <img
+            src={birthdaySceneUrl}
+            alt="Birthday Background"
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <video
             ref={videoRef}
-            src="/birthday-video.mp4"
+            src={birthdayVideoUrl}
+            poster={birthdaySceneUrl}
             autoPlay
             muted
             loop
             playsInline
             preload="auto"
+            onError={() => setVideoFailed(true)}
             className="w-full h-full object-cover"
             style={videoStyle}
-        />
+          />
+        )
       ) : (
         <>
             {backgroundType === 'image' && displayImageUrl && (

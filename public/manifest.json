@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "静谧新标签页",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Chrome 和 Edge 的极简、无渐变新标签页扩展。",
   "update_url": "https://tlkppm.github.io/zen-newtab/updates.xml",
   "homepage_url": "https://github.com/tlkppm/zen-newtab",
@@ -46,7 +46,13 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["birthday-song.mp3", "birthday-video.mp4", "floating-ball.js"],
+      "resources": [
+        "birthday-song.mp3",
+        "birthday-video.mp4",
+        "birthday-scene.jpg",
+        "birthday-card-art.jpg",
+        "floating-ball.js"
+      ],
       "matches": ["<all_urls>"]
     }
   ]
